@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZÉNITH — Récupération Intelligente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://js.stripe.com/v3/"></script>
+<style>
+  :root {
+    --bg: #080b12; --surface: #0e1320; --card: #121826;
+    --border: rgba(99,179,237,0.12); --accent: #63b3ed; --accent2: #7ee8fa;
+    --gold: #e2c97e; --text: #e8edf5; --muted: #7a8699;
+    --danger: #fc8181; --success: #68d391;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-weight: 300; line-height: 1.6; overflow-x: hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; opacity:0.4; }
+
+  nav { position:fixed; top:0; left:0; right:0; z-index:100; display:flex; align-items:center; justify-content:space-between; padding:1.2rem 5vw; background:rgba(8,11,18,0.85); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); }
+  .logo { font-family:'Cormorant Garamond',serif; font-size:1.6rem; font-weight:600; letter-spacing:0.25em; color:var(--text); text-decoration:none; }
+  .logo span { color:var(--accent); }
+  nav ul { display:flex; gap:2.5rem; list-style:none; }
+  nav ul a { color:var(--muted); text-decoration:none; font-size:0.8rem; letter-spacing:0.12em; text-transform:uppercase; transition:color 0.2s; }
+  nav ul a:hover { color:var(--text); }
+  .nav-cart { cursor:pointer; background:none; border:1px solid var(--border); color:var(--text); padding:0.5rem 1.2rem; border-radius:2rem; font-family:'DM Sans',sans-serif; font-size:0.8rem; display:flex; align-items:center; gap:0.5rem; transition:all 0.2s; }
+  .nav-cart:hover { background:var(--surface); border-color:var(--accent); }
+  .cart-count { background:var(--accent); color:var(--bg); border-radius:50%; width:1.2rem; height:1.2rem; font-size:0.7rem; display:flex; align-items:center; justify-content:center; font-weight:500; }
+
+  .hero { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:8rem 5vw 4rem; position:relative; overflow:hidden; }
+  .hero-glow { position:absolute; top:30%; left:50%; transform:translate(-50%,-50%); width:600px; height:600px; background:radial-gradient(ellipse at center,rgba(99,179,237,0.12) 0%,transparent 70%); pointer-events:none; animation:pulse 4s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:0.6;transform:translate(-50%,-50%) scale(1)} 50%{opacity:1;transform:translate(-50%,-50%) scale(1.1)} }
+  .hero-badge { display:inline-flex; align-items:center; gap:0.5rem; border:1px solid rgba(99,179,237,0.3); background:rgba(99,179,237,0.06); padding:0.4rem 1rem; border-radius:2rem; font-size:0.7rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--accent); margin-bottom:2rem; animation:fadeUp 0.8s ease both; }
+  .hero-badge::before { content:''; width:6px; height:6px; background:var(--accent); border-radius:50%; animation:blink 1.5s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  h1 { font-family:'Cormorant Garamond',serif; font-size:clamp(3rem,7vw,6.5rem); font-weight:300; line-height:1.05; margin-bottom:1.5rem; animation:fadeUp 0.8s 0.1s ease both; }
+  h1 em { font-style:italic; color:var(--accent); }
+  .hero-sub { font-size:1rem; color:var(--muted); max-width:480px; margin:0 auto 2.5rem; animation:fadeUp 0.8s 0.2s ease both; }
+  .hero-cta { display:flex; gap:1rem; justify-content:center; flex-wrap:wrap; animation:fadeUp 0.8s 0.3s ease both; }
+  .btn-primary { background:var(--accent); color:var(--bg); border:none; padding:0.9rem 2.2rem; border-radius:3rem; font-family:'DM Sans',sans-serif; font-size:0.85rem; font-weight:500; letter-spacing:0.06em; cursor:pointer; transition:all 0.2s; text-decoration:none; display:inline-block; }
+  .btn-primary:hover { background:var(--accent2); transform:translateY(-2px); box-shadow:0 8px 30px rgba(99,179,237,0.3); }
+  .btn-ghost { background:transparent; color:var(--text); border:1px solid var(--border); padding:0.9rem 2.2rem; border-radius:3rem; font-family:'DM Sans',sans-serif; font-size:0.85rem; cursor:pointer; transition:all 0.2s; text-decoration:none; display:inline-block; }
+  .btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+  .hero-stats { margin-top:5rem; display:flex; gap:4rem; justify-content:center; flex-wrap:wrap; animation:fadeUp 0.8s 0.4s ease both; }
+  .stat { text-align:center; }
+  .stat-num { font-family:'Cormorant Garamond',serif; font-size:2.2rem; font-weight:300; color:var(--accent); display:block; }
+  .stat-label { font-size:0.75rem; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+
+  section { position:relative; z-index:1; }
+  .section-label { display:inline-block; font-size:0.7rem; letter-spacing:0.2em; text-transform:uppercase; color:var(--accent); margin-bottom:1rem; }
+  .section-title { font-family:'Cormorant Garamond',serif; font-size:clamp(2rem,4vw,3.2rem); font-weight:300; line-height:1.15; margin-bottom:1rem; }
+
+  .tech-strip { padding:1.5rem 5vw; border-top:1px solid var(--border); border-bottom:1px solid var(--border); background:var(--surface); display:flex; gap:3rem; justify-content:center; align-items:center; flex-wrap:wrap; }
+  .tech-item { display:flex; align-items:center; gap:0.5rem; font-size:0.75rem; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; white-space:nowrap; }
+  .tech-item svg { color:var(--accent); flex-shrink:0; }
+
+  #produits { padding:8rem 5vw; }
+  .products-header { text-align:center; margin-bottom:4rem; }
+  .products-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:2rem; max-width:1100px; margin:0 auto; }
+  .product-card { background:var(--card); border:1px solid var(--border); border-radius:1.2rem; overflow:hidden; transition:all 0.3s; position:relative; }
+  .product-card:hover { border-color:rgba(99,179,237,0.35); transform:translateY(-4px); box-shadow:0 20px 60px rgba(0,0,0,0.4); }
+  .product-badge { position:absolute; top:1rem; left:1rem; background:var(--accent); color:var(--bg); font-size:0.65rem; font-weight:500; letter-spacing:0.1em; text-transform:uppercase; padding:0.25rem 0.6rem; border-radius:1rem; z-index:2; }
+  .product-badge.bestseller { background:var(--gold); }
+  .product-visual { height:220px; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#0d1520,#111b2b); position:relative; overflow:hidden; }
+  .product-visual::after { content:''; position:absolute; bottom:0; left:0; right:0; height:60px; background:linear-gradient(to top,var(--card),transparent); }
+  .device-1 { width:130px; height:90px; background:linear-gradient(135deg,#1a2f4a,#0d1f35); border-radius:1.5rem; border:2px solid rgba(99,179,237,0.4); position:relative; box-shadow:0 0 40px rgba(99,179,237,0.2); display:flex; align-items:center; justify-content:center; flex-direction:column; gap:0.4rem; }
+  .device-1::before { content:''; width:70px; height:8px; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:4px; animation:glow-bar 2s ease-in-out infinite; }
+  .device-1::after { content:''; width:40px; height:4px; background:rgba(99,179,237,0.3); border-radius:4px; }
+  @keyframes glow-bar { 0%,100%{opacity:0.9;box-shadow:0 0 10px var(--accent)} 50%{opacity:0.5} }
+  .device-dots { position:absolute; top:1.2rem; right:1.2rem; display:flex; gap:3px; }
+  .dot { width:5px; height:5px; border-radius:50%; background:var(--accent); opacity:0.4; }
+  .dot.active { opacity:1; animation:blink 1.5s infinite; }
+  .device-2 { width:70px; height:140px; background:linear-gradient(180deg,#1a2f4a,#0d1f35); border-radius:2rem; border:2px solid rgba(99,179,237,0.3); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; box-shadow:0 0 40px rgba(99,179,237,0.15); }
+  .device-2::before { content:''; width:30px; height:30px; border:2px solid var(--accent); border-radius:50%; box-shadow:0 0 15px var(--accent); animation:spin-slow 4s linear infinite; }
+  @keyframes spin-slow { to{transform:rotate(360deg)} }
+  .device-2-lines { display:flex; flex-direction:column; gap:4px; align-items:center; }
+  .device-2-line { height:3px; border-radius:2px; background:linear-gradient(90deg,transparent,var(--accent),transparent); animation:scan 1.5s ease-in-out infinite; }
+  .device-2-line:nth-child(1){width:35px;animation-delay:0s} .device-2-line:nth-child(2){width:25px;animation-delay:0.2s} .device-2-line:nth-child(3){width:30px;animation-delay:0.4s}
+  @keyframes scan { 0%,100%{opacity:0.3} 50%{opacity:1} }
+  .device-3 { width:160px; height:80px; background:linear-gradient(135deg,#1a2f4a,#0d1f35); border-radius:3rem; border:2px solid rgba(99,179,237,0.3); display:flex; align-items:center; justify-content:space-around; padding:0 1.5rem; }
+  .device-3-btn { width:28px; height:28px; border-radius:50%; border:1.5px solid rgba(99,179,237,0.5); display:flex; align-items:center; justify-content:center; }
+  .device-3-btn::after { content:''; width:10px; height:10px; border-radius:50%; background:var(--accent); opacity:0.8; animation:blink 2s infinite; }
+  .device-3-screen { width:60px; height:50px; background:rgba(0,0,0,0.4); border-radius:0.5rem; border:1px solid rgba(99,179,237,0.2); overflow:hidden; display:flex; align-items:flex-end; gap:3px; padding:6px 5px; }
+  .bar { border-radius:2px 2px 0 0; background:var(--accent); width:6px; animation:bar-anim 2s ease-in-out infinite; }
+  .bar:nth-child(1){height:20px} .bar:nth-child(2){height:30px;animation-delay:0.2s} .bar:nth-child(3){height:15px;animation-delay:0.4s} .bar:nth-child(4){height:25px;animation-delay:0.6s} .bar:nth-child(5){height:18px;animation-delay:0.8s}
+  @keyframes bar-anim { 0%,100%{opacity:0.6} 50%{opacity:1} }
+  .product-info { padding:1.5rem; }
+  .product-name { font-family:'Cormorant Garamond',serif; font-size:1.4rem; font-weight:400; margin-bottom:0.4rem; }
+  .product-desc { font-size:0.82rem; color:var(--muted); margin-bottom:1rem; line-height:1.5; }
+  .product-features { list-style:none; margin-bottom:1.2rem; display:flex; flex-direction:column; gap:0.4rem; }
+  .product-features li { font-size:0.78rem; color:var(--muted); display:flex; align-items:center; gap:0.4rem; }
+  .product-features li::before { content:'✦'; color:var(--accent); font-size:0.6rem; }
+  .product-pricing { display:flex; align-items:center; justify-content:space-between; margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border); gap:1rem; }
+  .price-wrap { display:flex; flex-direction:column; }
+  .price-old { font-size:0.8rem; color:var(--muted); text-decoration:line-through; }
+  .price { font-family:'Cormorant Garamond',serif; font-size:1.8rem; font-weight:400; }
+  .price-sub { font-size:0.7rem; color:var(--success); }
+  .btn-add { background:var(--accent); color:var(--bg); border:none; padding:0.7rem 1.5rem; border-radius:2rem; font-family:'DM Sans',sans-serif; font-size:0.8rem; font-weight:500; cursor:pointer; transition:all 0.2s; white-space:nowrap; }
+  .btn-add:hover { background:var(--accent2); transform:translateY(-1px); }
+  .btn-add.added { background:var(--success); color:#1a2e1e; }
+
+  #science { padding:8rem 5vw; background:var(--surface); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
+  .science-inner { max-width:1100px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:6rem; align-items:center; }
+  @media(max-width:768px){.science-inner{grid-template-columns:1fr;gap:3rem}}
+  .science-steps { display:flex; flex-direction:column; gap:1.8rem; }
+  .step { display:flex; gap:1.2rem; }
+  .step-num { font-family:'Cormorant Garamond',serif; font-size:2rem; font-weight:300; color:var(--accent); opacity:0.4; line-height:1; flex-shrink:0; width:2.5rem; }
+  .step-content h3 { font-family:'Cormorant Garamond',serif; font-size:1.1rem; font-weight:400; margin-bottom:0.3rem; }
+  .step-content p { font-size:0.83rem; color:var(--muted); line-height:1.6; }
+  .wave-container { width:100%; height:220px; position:relative; overflow:hidden; border-radius:1rem; background:linear-gradient(135deg,#0d1520,#111b2b); border:1px solid var(--border); }
+  .wave-container svg { position:absolute; bottom:0; left:0; width:200%; animation:wave-scroll 3s linear infinite; }
+  .wave-container svg:nth-child(2){animation-delay:-1.5s;opacity:0.4}
+  @keyframes wave-scroll { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+  .freq-label { position:absolute; top:1rem; left:1rem; font-size:0.7rem; letter-spacing:0.15em; text-transform:uppercase; color:var(--accent); display:flex; align-items:center; gap:0.4rem; }
+  .freq-label::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--accent); animation:blink 1.5s infinite; }
+
+  #bienfaits { padding:8rem 5vw; }
+  .benefits-header { text-align:center; margin-bottom:4rem; }
+  .benefits-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.5rem; max-width:1100px; margin:0 auto; }
+  .benefit-card { background:var(--card); border:1px solid var(--border); border-radius:1rem; padding:1.8rem 1.5rem; transition:all 0.3s; }
+  .benefit-card:hover { border-color:rgba(99,179,237,0.3); transform:translateY(-3px); }
+  .benefit-icon { font-size:1.8rem; margin-bottom:1rem; }
+  .benefit-card h3 { font-family:'Cormorant Garamond',serif; font-size:1.1rem; font-weight:400; margin-bottom:0.5rem; }
+  .benefit-card p { font-size:0.8rem; color:var(--muted); line-height:1.6; }
+
+  #avis { padding:8rem 5vw; background:var(--surface); border-top:1px solid var(--border); }
+  .testimonials-header { text-align:center; margin-bottom:4rem; }
+  .testimonials-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.5rem; max-width:1100px; margin:0 auto; }
+  .testimonial { background:var(--card); border:1px solid var(--border); border-radius:1rem; padding:1.8rem; }
+  .stars { color:var(--gold); font-size:0.9rem; margin-bottom:0.8rem; }
+  .testimonial-text { font-size:0.85rem; color:var(--muted); line-height:1.7; margin-bottom:1.2rem; font-style:italic; }
+  .testimonial-author { display:flex; align-items:center; gap:0.8rem; }
+  .author-avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:500; color:var(--bg); flex-shrink:0; }
+  .author-name { font-size:0.82rem; font-weight:500; }
+  .author-role { font-size:0.72rem; color:var(--muted); }
+
+  #faq { padding:8rem 5vw; max-width:760px; margin:0 auto; }
+  .faq-item { border-bottom:1px solid var(--border); }
+  .faq-question { width:100%; background:none; border:none; color:var(--text); font-family:'DM Sans',sans-serif; font-size:0.9rem; text-align:left; padding:1.3rem 0; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+  .faq-question:hover { color:var(--accent); }
+  .faq-icon { color:var(--accent); font-size:1.2rem; flex-shrink:0; transition:transform 0.3s; }
+  .faq-answer { overflow:hidden; max-height:0; transition:max-height 0.4s ease; }
+  .faq-answer p { padding-bottom:1.2rem; font-size:0.83rem; color:var(--muted); line-height:1.7; }
+  .faq-item.open .faq-icon { transform:rotate(45deg); }
+  .faq-item.open .faq-answer { max-height:300px; }
+
+  .cta-banner { padding:8rem 5vw; text-align:center; position:relative; overflow:hidden; border-top:1px solid var(--border); }
+  .cta-banner::before { content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:600px; height:300px; background:radial-gradient(ellipse,rgba(99,179,237,0.08),transparent 70%); }
+  .cta-banner h2 { font-family:'Cormorant Garamond',serif; font-size:clamp(2rem,4vw,3.5rem); font-weight:300; margin-bottom:1rem; }
+  .cta-banner p { color:var(--muted); margin-bottom:2rem; }
+  .cta-trust { display:flex; justify-content:center; gap:2.5rem; flex-wrap:wrap; margin-top:2.5rem; font-size:0.75rem; color:var(--muted); }
+  footer { background:var(--surface); border-top:1px solid var(--border); padding:3rem 5vw; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; }
+  footer .logo { font-size:1.2rem; }
+  footer p { font-size:0.75rem; color:var(--muted); }
+  .footer-links { display:flex; gap:1.5rem; }
+  .footer-links a { font-size:0.75rem; color:var(--muted); text-decoration:none; transition:color 0.2s; }
+  .footer-links a:hover { color:var(--text); }
+
+  /* CART */
+  .cart-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:200; opacity:0; pointer-events:none; transition:opacity 0.3s; backdrop-filter:blur(4px); }
+  .cart-overlay.open { opacity:1; pointer-events:all; }
+  .cart-drawer { position:fixed; top:0; right:0; bottom:0; width:420px; max-width:95vw; background:var(--surface); border-left:1px solid var(--border); z-index:201; transform:translateX(100%); transition:transform 0.35s cubic-bezier(0.16,1,0.3,1); display:flex; flex-direction:column; }
+  .cart-drawer.open { transform:translateX(0); }
+  .cart-header { padding:1.5rem; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  .cart-header h3 { font-family:'Cormorant Garamond',serif; font-size:1.3rem; font-weight:400; }
+  .cart-close { background:none; border:1px solid var(--border); color:var(--muted); width:32px; height:32px; border-radius:50%; cursor:pointer; font-size:1rem; display:flex; align-items:center; justify-content:center; transition:all 0.2s; }
+  .cart-close:hover { border-color:var(--danger); color:var(--danger); }
+  .cart-items { flex:1; overflow-y:auto; padding:1.5rem; display:flex; flex-direction:column; gap:1rem; }
+  .cart-empty { text-align:center; color:var(--muted); font-size:0.85rem; padding:3rem 0; }
+  .cart-item { background:var(--card); border:1px solid var(--border); border-radius:0.8rem; padding:1rem; display:flex; gap:1rem; align-items:center; }
+  .cart-item-icon { width:50px; height:50px; background:var(--surface); border-radius:0.5rem; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0; }
+  .cart-item-details { flex:1; }
+  .cart-item-name { font-size:0.85rem; font-weight:500; margin-bottom:0.2rem; }
+  .cart-item-price { font-size:0.8rem; color:var(--accent); }
+  .cart-item-qty { display:flex; align-items:center; gap:0.5rem; margin-top:0.5rem; }
+  .qty-btn { background:var(--surface); border:1px solid var(--border); color:var(--text); width:24px; height:24px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.2s; }
+  .qty-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .qty-num { font-size:0.85rem; min-width:1.5rem; text-align:center; }
+  .cart-item-remove { background:none; border:none; color:var(--muted); cursor:pointer; transition:color 0.2s; }
+  .cart-item-remove:hover { color:var(--danger); }
+  .cart-footer { padding:1.5rem; border-top:1px solid var(--border); }
+  .cart-total { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; }
+  .cart-total span { font-size:0.85rem; color:var(--muted); }
+  .cart-total strong { font-family:'Cormorant Garamond',serif; font-size:1.6rem; font-weight:300; }
+  .btn-checkout { width:100%; background:var(--accent); color:var(--bg); border:none; padding:1rem; border-radius:2rem; font-family:'DM Sans',sans-serif; font-size:0.9rem; font-weight:500; cursor:pointer; transition:all 0.2s; }
+  .btn-checkout:hover { background:var(--accent2); box-shadow:0 8px 30px rgba(99,179,237,0.3); }
+  .cart-note { font-size:0.7rem; color:var(--muted); text-align:center; margin-top:0.8rem; }
+
+  /* CHECKOUT MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:300; opacity:0; pointer-events:none; transition:opacity 0.3s; backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; padding:1rem; }
+  .modal-overlay.open { opacity:1; pointer-events:all; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:1.5rem; width:100%; max-width:560px; max-height:92vh; overflow-y:auto; transform:scale(0.95); transition:transform 0.3s; }
+  .modal-overlay.open .modal { transform:scale(1); }
+  .modal-header { padding:1.4rem 1.6rem; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; position:sticky; top:0; background:var(--surface); z-index:2; }
+  .modal-header h3 { font-family:'Cormorant Garamond',serif; font-size:1.4rem; font-weight:300; }
+  .modal-body { padding:1.6rem; }
+  .checkout-steps { display:flex; gap:0; margin-bottom:2rem; }
+  .ch-step { flex:1; text-align:center; font-size:0.68rem; letter-spacing:0.08em; text-transform:uppercase; color:var(--muted); position:relative; padding-bottom:0.8rem; transition:color 0.3s; }
+  .ch-step::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:var(--border); transition:background 0.3s; }
+  .ch-step.active { color:var(--accent); }
+  .ch-step.active::after { background:var(--accent); }
+  .ch-step.done { color:var(--success); }
+  .ch-step.done::after { background:var(--success); }
+  .step-panel { display:none; }
+  .step-panel.active { display:block; }
+  .form-group { margin-bottom:1rem; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  .form-group label { display:block; font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin-bottom:0.4rem; }
+  .form-group input, .form-group select { width:100%; background:var(--card); border:1px solid var(--border); border-radius:0.6rem; padding:0.75rem 1rem; color:var(--text); font-family:'DM Sans',sans-serif; font-size:0.85rem; transition:border-color 0.2s; outline:none; }
+  .form-group input:focus, .form-group select:focus { border-color:var(--accent); }
+  .form-group input.error { border-color:var(--danger); }
+  .order-summary { background:var(--card); border:1px solid var(--border); border-radius:0.8rem; padding:1rem 1.2rem; margin-bottom:1.2rem; }
+  .order-summary h4 { font-size:0.7rem; letter-spacing:0.12em; text-transform:uppercase; color:var(--muted); margin-bottom:0.8rem; }
+  .order-line { display:flex; justify-content:space-between; font-size:0.82rem; padding:0.3rem 0; }
+  .order-line.subtotal { border-top:1px solid var(--border); padding-top:0.5rem; margin-top:0.3rem; }
+  .order-line.shipping { color:var(--success); font-size:0.78rem; }
+  .order-line.total { font-weight:500; color:var(--accent); border-top:1px solid var(--border); padding-top:0.6rem; margin-top:0.3rem; font-size:1rem; }
+
+  /* PAYMENT METHODS */
+  .payment-methods { display:flex; gap:0.8rem; margin-bottom:1.4rem; flex-wrap:wrap; }
+  .pm-option { flex:1; min-width:120px; border:1.5px solid var(--border); border-radius:0.8rem; padding:0.9rem; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:0.6rem; background:var(--card); position:relative; }
+  .pm-option:hover { border-color:rgba(99,179,237,0.4); }
+  .pm-option.selected { border-color:var(--accent); background:rgba(99,179,237,0.08); }
+  .pm-option input[type=radio] { position:absolute; opacity:0; }
+  .pm-logo { font-size:1.2rem; }
+  .pm-label { font-size:0.8rem; }
+  .pm-check { width:16px; height:16px; border-radius:50%; border:1.5px solid var(--muted); margin-left:auto; flex-shrink:0; display:flex; align-items:center; justify-content:center; transition:all 0.2s; }
+  .pm-option.selected .pm-check { border-color:var(--accent); background:var(--accent); }
+  .pm-option.selected .pm-check::after { content:'✓'; font-size:0.55rem; color:var(--bg); font-weight:700; }
+
+  /* STRIPE ELEMENTS */
+  .stripe-field-label { font-size:0.7rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); margin-bottom:0.4rem; display:block; }
+  .stripe-wrap { background:var(--card); border:1px solid var(--border); border-radius:0.6rem; padding:0.75rem 1rem; transition:border-color 0.2s; margin-bottom:1rem; min-height:44px; }
+  .stripe-wrap.StripeElement--focus { border-color:var(--accent); }
+  .stripe-wrap.StripeElement--invalid { border-color:var(--danger); }
+  .stripe-row { display:grid; grid-template-columns:1fr 1fr; gap:0.8rem; }
+
+  /* PAYPAL */
+  #paypal-button-container { margin-bottom:1rem; min-height:48px; }
+
+  .payment-error { background:rgba(252,129,129,0.1); border:1px solid rgba(252,129,129,0.3); border-radius:0.6rem; padding:0.7rem 1rem; font-size:0.8rem; color:var(--danger); margin-bottom:1rem; display:none; }
+  .payment-error.show { display:block; }
+  .security-row { display:flex; gap:1.2rem; align-items:center; justify-content:center; margin-top:1rem; flex-wrap:wrap; }
+  .sec-badge { font-size:0.7rem; color:var(--muted); display:flex; align-items:center; gap:0.35rem; }
+  .btn-next { width:100%; background:var(--accent); color:var(--bg); border:none; padding:0.95rem; border-radius:2rem; font-family:'DM Sans',sans-serif; font-size:0.9rem; font-weight:500; cursor:pointer; transition:all 0.2s; margin-top:0.5rem; display:flex; align-items:center; justify-content:center; gap:0.5rem; }
+  .btn-next:hover:not(:disabled) { background:var(--accent2); box-shadow:0 8px 30px rgba(99,179,237,0.3); }
+  .btn-next:disabled { opacity:0.5; cursor:not-allowed; }
+  .btn-back { background:none; border:1px solid var(--border); color:var(--muted); padding:0.6rem 1.2rem; border-radius:2rem; font-family:'DM Sans',sans-serif; font-size:0.8rem; cursor:pointer; transition:all 0.2s; margin-bottom:1rem; }
+  .btn-back:hover { border-color:var(--accent); color:var(--accent); }
+  .spinner { width:18px; height:18px; border:2px solid rgba(8,11,18,0.3); border-top-color:var(--bg); border-radius:50%; animation:spin 0.7s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+
+  .success-screen { text-align:center; padding:3rem 1.5rem; display:none; }
+  .success-screen.show { display:block; }
+  .success-icon { font-size:3.5rem; margin-bottom:1rem; animation:pop 0.5s cubic-bezier(0.175,0.885,0.32,1.275) both; }
+  @keyframes pop { from{transform:scale(0.5);opacity:0} to{transform:scale(1);opacity:1} }
+  .success-screen h3 { font-family:'Cormorant Garamond',serif; font-size:2rem; font-weight:300; margin-bottom:0.8rem; }
+  .success-screen p { font-size:0.85rem; color:var(--muted); line-height:1.7; }
+  .success-detail { margin-top:1.5rem; background:var(--card); border:1px solid var(--border); border-radius:0.8rem; padding:1.2rem; font-size:0.82rem; text-align:left; }
+  .success-detail div { display:flex; justify-content:space-between; padding:0.3rem 0; border-bottom:1px solid var(--border); }
+  .success-detail div:last-child { border-bottom:none; }
+  .success-detail div span:first-child { color:var(--muted); }
+
+  .reveal { opacity:0; transform:translateY(24px); transition:opacity 0.6s ease,transform 0.6s ease; }
+  .reveal.visible { opacity:1; transform:none; }
+  @media(max-width:600px){ nav ul{display:none} .hero-stats{gap:2rem} .products-grid{grid-template-columns:1fr} .cart-drawer{width:100%} .form-row{grid-template-columns:1fr} .stripe-row{grid-template-columns:1fr} .payment-methods{flex-direction:column} }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="#" class="logo">ZÉN<span>I</span>TH</a>
+  <ul><li><a href="#produits">Produits</a></li><li><a href="#science">Technologie</a></li><li><a href="#bienfaits">Bienfaits</a></li><li><a href="#avis">Avis</a></li></ul>
+  <button class="nav-cart" onclick="toggleCart()">🛒 Panier <span class="cart-count" id="cartCount">0</span></button>
+</nav>
+
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-badge">✦ Technologie EMS & TENS de nouvelle génération</div>
+  <h1>Récupère plus vite,<br><em>performe plus longtemps</em></h1>
+  <p class="hero-sub">Des appareils de récupération musculaire intelligents conçus pour les athlètes modernes et les actifs qui refusent de se laisser ralentir.</p>
+  <div class="hero-cta">
+    <a href="#produits" class="btn-primary">Découvrir nos appareils</a>
+    <a href="#science" class="btn-ghost">Notre technologie →</a>
+  </div>
+  <div class="hero-stats">
+    <div class="stat"><span class="stat-num">12 400+</span><span class="stat-label">clients satisfaits</span></div>
+    <div class="stat"><span class="stat-num">94%</span><span class="stat-label">réduction des douleurs</span></div>
+    <div class="stat"><span class="stat-num">3×</span><span class="stat-label">récupération accélérée</span></div>
+    <div class="stat"><span class="stat-num">48h</span><span class="stat-label">livraison express</span></div>
+  </div>
+</section>
+
+<div class="tech-strip">
+  <div class="tech-item"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>Technologie EMS clinique</div>
+  <div class="tech-item"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>Certifié CE Médical</div>
+  <div class="tech-item">💳 Paiement Stripe & PayPal sécurisé</div>
+  <div class="tech-item"><svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10"/></svg>Livraison offerte dès 99€</div>
+  <div class="tech-item">↩️ Retour 30 jours satisfait</div>
+</div>
+
+<section id="produits">
+  <div class="products-header">
+    <span class="section-label reveal">Notre Gamme</span>
+    <h2 class="section-title reveal">Trois appareils,<br>une seule mission</h2>
+  </div>
+  <div class="products-grid">
+    <div class="product-card reveal">
+      <span class="product-badge bestseller">Best-seller</span>
+      <div class="product-visual"><div class="device-1"><div class="device-dots"><div class="dot"></div><div class="dot"></div><div class="dot active"></div></div></div></div>
+      <div class="product-info">
+        <div class="product-name">ZÉNITH Pulse Pro</div>
+        <p class="product-desc">Masseur à percussion intelligent avec 6 têtes interchangeables. 2400 percussions/min pour une récupération profonde.</p>
+        <ul class="product-features"><li>6 niveaux d'intensité personnalisables</li><li>Moteur sans balais ultra-silencieux (35 dB)</li><li>Batterie 4h — recharge USB-C</li><li>Connectivité Bluetooth + App ZÉNITH</li></ul>
+        <div class="product-pricing">
+          <div class="price-wrap"><span class="price-old">219,90 €</span><span class="price">149<sup style="font-size:1rem">,90€</sup></span><span class="price-sub">↓ Économisez 70€</span></div>
+          <button class="btn-add" onclick="addToCart(1,'Pulse Pro',149.90,'💪',event)">Ajouter</button>
+        </div>
+      </div>
+    </div>
+    <div class="product-card reveal" style="transition-delay:0.1s">
+      <span class="product-badge">Nouveauté</span>
+      <div class="product-visual"><div class="device-2"><div class="device-2-lines"><div class="device-2-line"></div><div class="device-2-line"></div><div class="device-2-line"></div></div></div></div>
+      <div class="product-info">
+        <div class="product-name">ZÉNITH EMS Pro</div>
+        <p class="product-desc">Ceinture thérapeutique EMS sans fil avec 20 programmes cliniques. Soulagement lombaire et tonification.</p>
+        <ul class="product-features"><li>20 programmes EMS + 5 programmes TENS</li><li>Électrodes auto-adhésives lavables</li><li>Intensité 0–100 mA ajustable</li><li>Certifié dispositif médical CE</li></ul>
+        <div class="product-pricing">
+          <div class="price-wrap"><span class="price-old">159,90 €</span><span class="price">89<sup style="font-size:1rem">,90€</sup></span><span class="price-sub">↓ Économisez 70€</span></div>
+          <button class="btn-add" onclick="addToCart(2,'EMS Pro',89.90,'⚡',event)">Ajouter</button>
+        </div>
+      </div>
+    </div>
+    <div class="product-card reveal" style="transition-delay:0.2s">
+      <div class="product-visual"><div class="device-3"><div class="device-3-btn"></div><div class="device-3-screen"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div><div class="device-3-btn"></div></div></div>
+      <div class="product-info">
+        <div class="product-name">ZÉNITH Recovery Kit</div>
+        <p class="product-desc">Le duo complet : pistolet de massage + patchs EMS. Récupération totale pré et post-entraînement.</p>
+        <ul class="product-features"><li>Pistolet Pulse Pro + 4 patchs EMS</li><li>Valise de transport incluse</li><li>Accès premium App ZÉNITH 12 mois</li><li>Garantie étendue 2 ans</li></ul>
+        <div class="product-pricing">
+          <div class="price-wrap"><span class="price-old">319,90 €</span><span class="price">219<sup style="font-size:1rem">,90€</sup></span><span class="price-sub">↓ Économisez 100€</span></div>
+          <button class="btn-add" onclick="addToCart(3,'Recovery Kit',219.90,'🎯',event)">Ajouter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="science">
+  <div class="science-inner">
+    <div>
+      <span class="section-label reveal">Notre Technologie</span>
+      <h2 class="section-title reveal">La science au<br>service de votre corps</h2>
+      <p style="color:var(--muted);font-size:0.95rem;margin-bottom:2.5rem" class="reveal">Mêmes protocoles EMS et TENS qu'en kinésithérapie professionnelle, dans un appareil contrôlé depuis votre smartphone.</p>
+      <div class="science-steps">
+        <div class="step reveal"><div class="step-num">01</div><div class="step-content"><h3>Stimulation neuromusculaire (EMS)</h3><p>Des impulsions électriques de basse fréquence (1–120 Hz) activent les fibres musculaires profondes pour la récupération active.</p></div></div>
+        <div class="step reveal" style="transition-delay:0.1s"><div class="step-num">02</div><div class="step-content"><h3>Analgésie par courant TENS</h3><p>La neurostimulation transcutanée bloque les signaux douloureux et stimule la production d'endorphines naturelles.</p></div></div>
+        <div class="step reveal" style="transition-delay:0.2s"><div class="step-num">03</div><div class="step-content"><h3>Percussions profondes</h3><p>2 400 percussions/min pénètrent 16 mm dans le tissu musculaire pour dénouer les contractures.</p></div></div>
+      </div>
+    </div>
+    <div class="reveal">
+      <div class="wave-container" style="margin-bottom:1.5rem">
+        <div class="freq-label">Signal EMS actif</div>
+        <svg height="120" viewBox="0 0 800 120" xmlns="http://www.w3.org/2000/svg"><path d="M0,60 C20,60 25,20 50,20 C75,20 80,100 100,100 C125,100 130,60 150,60 C175,60 180,20 200,20 C225,20 230,100 250,100 C275,100 280,60 300,60 C325,60 330,20 350,20 C375,20 380,100 400,100 C425,100 430,60 450,60 C475,60 480,20 500,20 C525,20 530,100 550,100 C575,100 580,60 600,60 C625,60 630,20 650,20 C675,20 680,100 700,100 C725,100 730,60 750,60 C775,60 780,20 800,20" fill="none" stroke="#63b3ed" stroke-width="2.5" opacity="0.8"/></svg>
+        <svg height="120" viewBox="0 0 800 120" xmlns="http://www.w3.org/2000/svg"><path d="M0,60 C30,60 35,30 70,30 C105,30 110,90 140,90 C175,90 180,60 210,60 C240,60 245,30 275,30 C310,30 315,90 345,90 C380,90 385,60 415,60 C445,60 450,30 480,30 C515,30 520,90 550,90 C585,90 590,60 620,60 C650,60 655,30 685,30 C720,30 725,90 755,90 C790,90 795,60 800,60" fill="none" stroke="#7ee8fa" stroke-width="1.5" opacity="0.5"/></svg>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:0.8rem;padding:1rem;text-align:center"><div style="font-family:'Cormorant Garamond',serif;font-size:1.8rem;color:var(--accent)">1–120</div><div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em">Hz EMS</div></div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:0.8rem;padding:1rem;text-align:center"><div style="font-family:'Cormorant Garamond',serif;font-size:1.8rem;color:var(--accent)">16mm</div><div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em">Pénétration</div></div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:0.8rem;padding:1rem;text-align:center"><div style="font-family:'Cormorant Garamond',serif;font-size:1.8rem;color:var(--accent)">35dB</div><div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em">Silence max</div></div>
+        <div style="background:var(--card);border:1px solid var(--border);border-radius:0.8rem;padding:1rem;text-align:center"><div style="font-family:'Cormorant Garamond',serif;font-size:1.8rem;color:var(--accent)">CE</div><div style="font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em">Médical</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="bienfaits">
+  <div class="benefits-header"><span class="section-label reveal">Pourquoi ZÉNITH</span><h2 class="section-title reveal">Conçu pour <em style="font-style:italic;color:var(--accent)">performer</em></h2></div>
+  <div class="benefits-grid">
+    <div class="benefit-card reveal"><div class="benefit-icon">⚡</div><h3>Récupération 3× plus rapide</h3><p>Réduction des DOMS de 68% après 20 minutes de thérapie EMS post-effort.</p></div>
+    <div class="benefit-card reveal" style="transition-delay:0.1s"><div class="benefit-icon">💊</div><h3>Moins d'antalgiques</h3><p>87% des utilisateurs déclarent avoir réduit leur consommation d'anti-douleurs après 3 semaines.</p></div>
+    <div class="benefit-card reveal" style="transition-delay:0.2s"><div class="benefit-icon">📱</div><h3>App intelligente</h3><p>Programmes personnalisés selon votre sport, niveau de douleur et objectifs de performance.</p></div>
+    <div class="benefit-card reveal" style="transition-delay:0.3s"><div class="benefit-icon">🛡️</div><h3>Sécurité clinique</h3><p>Normes ISO 13485, marquage CE Dispositif Médical classe IIa.</p></div>
+    <div class="benefit-card reveal" style="transition-delay:0.4s"><div class="benefit-icon">🌙</div><h3>Récupération nocturne</h3><p>Programmes conçus pour une utilisation en dormant, maximisant le sommeil réparateur.</p></div>
+    <div class="benefit-card reveal" style="transition-delay:0.5s"><div class="benefit-icon">♻️</div><h3>Éco-conçu</h3><p>Plastique recyclé 70%, électrodes lavables 200×, emballage 100% carton recyclé.</p></div>
+  </div>
+</section>
+
+<section id="avis">
+  <div class="testimonials-header"><span class="section-label reveal">Témoignages</span><h2 class="section-title reveal">Ils ont changé leur récupération</h2></div>
+  <div class="testimonials-grid" style="max-width:1100px;margin:0 auto">
+    <div class="testimonial reveal"><div class="stars">★★★★★</div><p class="testimonial-text">« Le Pulse Pro est devenu indispensable — mes jambes récupèrent entre deux sessions comme jamais auparavant. »</p><div class="testimonial-author"><div class="author-avatar">ML</div><div><div class="author-name">Marc L.</div><div class="author-role">Trailer — Lyon</div></div></div></div>
+    <div class="testimonial reveal" style="transition-delay:0.1s"><div class="stars">★★★★★</div><p class="testimonial-text">« Lombalgies chroniques depuis 5 ans. L'EMS Pro a transformé mes journées. En 2 semaines, j'ai repris le vélo. »</p><div class="testimonial-author"><div class="author-avatar">SC</div><div><div class="author-name">Sophie C.</div><div class="author-role">Directrice — Paris</div></div></div></div>
+    <div class="testimonial reveal" style="transition-delay:0.2s"><div class="stars">★★★★★</div><p class="testimonial-text">« L'app est bluffante. Le coaching intégré vaut à lui seul le prix. Livraison rapide, SAV top. »</p><div class="testimonial-author"><div class="author-avatar">TK</div><div><div class="author-name">Thomas K.</div><div class="author-role">Coach fitness — Bordeaux</div></div></div></div>
+    <div class="testimonial reveal" style="transition-delay:0.3s"><div class="stars">★★★★☆</div><p class="testimonial-text">« Kiné de profession — les protocoles EMS sont vraiment sérieux. Je recommande ZÉNITH à mes patients. »</p><div class="testimonial-author"><div class="author-avatar">AM</div><div><div class="author-name">Aurélie M.</div><div class="author-role">Kinésithérapeute — Nantes</div></div></div></div>
+  </div>
+</section>
+
+<section id="faq">
+  <span class="section-label" style="display:block;text-align:center">Questions fréquentes</span>
+  <h2 class="section-title" style="text-align:center;margin-bottom:3rem">Tout ce que vous devez savoir</h2>
+  <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Les appareils ZÉNITH sont-ils sûrs ?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Oui. Tous portent le marquage CE Dispositif Médical (classe IIa). Déconseillés aux porteurs de pacemaker, femmes enceintes ou épileptiques.</p></div></div>
+  <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Quel est le délai de livraison ?<span class="faq-icon">+</span></button><div class="faq-answer"><p>France métropolitaine en 2–4 jours ouvrés. Express 24–48h à +4,90€. Gratuite dès 99€.</p></div></div>
+  <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Puis-je retourner mon appareil ?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Oui — satisfait ou remboursé 30 jours. Retour dans l'emballage d'origine, remboursement complet sans questions.</p></div></div>
+  <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Comment fonctionne le paiement en ligne ?<span class="faq-icon">+</span></button><div class="faq-answer"><p>Nous acceptons toutes les cartes (Visa, Mastercard, CB, Amex) via Stripe — SSL 256 bits et 3D Secure. PayPal également disponible. Vos données bancaires ne transitent jamais par nos serveurs.</p></div></div>
+  <div class="faq-item"><button class="faq-question" onclick="toggleFaq(this)">Quelle est la garantie ?<span class="faq-icon">+</span></button><div class="faq-answer"><p>1 an sur tous les appareils, 2 ans sur le Recovery Kit. SAV sous 24h ouvrées.</p></div></div>
+</section>
+
+<section class="cta-banner">
+  <h2>Prêt à performer<br><em style="color:var(--accent);font-style:italic">sans les douleurs ?</em></h2>
+  <p>Rejoignez 12 000+ athlètes et actifs qui ont transformé leur récupération.</p>
+  <a href="#produits" class="btn-primary">Voir les appareils →</a>
+  <div class="cta-trust">
+    <span>🔒 Paiement Stripe SSL 256 bits</span><span>🅿️ PayPal disponible</span><span>📦 Livraison offerte dès 99€</span><span>↩️ Retour 30 jours gratuit</span>
+  </div>
+</section>
+
+<footer>
+  <a href="#" class="logo">ZÉN<span>I</span>TH</a>
+  <div class="footer-links"><a href="#">Mentions légales</a><a href="#">CGV</a><a href="#">Confidentialité</a><a href="#">Contact</a></div>
+  <p>© 2026 ZÉNITH SAS — zenith-wellness.fr</p>
+</footer>
+
+<!-- CART DRAWER -->
+<div class="cart-overlay" id="cartOverlay" onclick="toggleCart()"></div>
+<div class="cart-drawer" id="cartDrawer">
+  <div class="cart-header"><h3>Mon Panier</h3><button class="cart-close" onclick="toggleCart()">✕</button></div>
+  <div class="cart-items" id="cartItems"><div class="cart-empty" id="cartEmpty">Votre panier est vide</div></div>
+  <div class="cart-footer">
+    <div class="cart-total"><span>Total</span><strong id="cartTotal">0,00 €</strong></div>
+    <button class="btn-checkout" onclick="openCheckout()">Commander →</button>
+    <p class="cart-note">🔒 Stripe · PayPal · Visa · Mastercard</p>
+  </div>
+</div>
+
+<!-- CHECKOUT MODAL -->
+<div class="modal-overlay" id="checkoutOverlay">
+  <div class="modal">
+    <div id="checkoutForm">
+      <div class="modal-header"><h3 id="modalTitle">Livraison</h3><button class="cart-close" onclick="closeCheckout()">✕</button></div>
+      <div class="modal-body">
+        <div class="checkout-steps">
+          <div class="ch-step active" id="si1">Livraison</div>
+          <div class="ch-step" id="si2">Récapitulatif</div>
+          <div class="ch-step" id="si3">Paiement</div>
+        </div>
+
+        <!-- STEP 1 -->
+        <div class="step-panel active" id="step1">
+          <div class="form-row">
+            <div class="form-group"><label>Prénom *</label><input type="text" id="fname" placeholder="Jean"></div>
+            <div class="form-group"><label>Nom *</label><input type="text" id="lname" placeholder="Dupont"></div>
+          </div>
+          <div class="form-group"><label>Email *</label><input type="email" id="email" placeholder="jean@exemple.fr"></div>
+          <div class="form-group"><label>Téléphone</label><input type="tel" id="phone" placeholder="+33 6 12 34 56 78"></div>
+          <div class="form-group"><label>Adresse *</label><input type="text" id="address" placeholder="12 rue de la Paix"></div>
+          <div class="form-row">
+            <div class="form-group"><label>Code postal *</label><input type="text" id="zip" placeholder="75001"></div>
+            <div class="form-group"><label>Ville *</label><input type="text" id="city" placeholder="Paris"></div>
+          </div>
+          <button class="btn-next" onclick="goStep(2)">Continuer →</button>
+        </div>
+
+        <!-- STEP 2 -->
+        <div class="step-panel" id="step2">
+          <button class="btn-back" onclick="goStep(1)">← Modifier la livraison</button>
+          <div class="order-summary"><h4>Votre commande</h4><div id="orderLines"></div></div>
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:0.8rem;padding:1rem;margin-bottom:1rem;font-size:0.82rem">
+            <div style="color:var(--muted);font-size:0.7rem;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:0.3rem">Livraison à</div>
+            <div id="deliverySummary"></div>
+          </div>
+          <button class="btn-next" onclick="goStep(3)">Continuer → Paiement</button>
+        </div>
+
+        <!-- STEP 3 : PAIEMENT -->
+        <div class="step-panel" id="step3">
+          <button class="btn-back" onclick="goStep(2)">← Modifier la commande</button>
+          <div style="background:var(--card);border:1px solid var(--border);border-radius:0.8rem;padding:0.8rem 1rem;margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:0.8rem;color:var(--muted)">Total à payer</span>
+            <span id="payTotal" style="font-family:'Cormorant Garamond',serif;font-size:1.5rem;color:var(--accent)"></span>
+          </div>
+
+          <div style="font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:0.6rem">Moyen de paiement</div>
+          <div class="payment-methods">
+            <div class="pm-option selected" id="pm-card" onclick="selectPM('card')">
+              <input type="radio" name="pm" checked>
+              <span class="pm-logo">💳</span><span class="pm-label">Carte bancaire</span>
+              <span class="pm-check"></span>
+            </div>
+            <div class="pm-option" id="pm-paypal" onclick="selectPM('paypal')">
+              <input type="radio" name="pm">
+              <span class="pm-logo">🅿️</span><span class="pm-label">PayPal</span>
+              <span class="pm-check"></span>
+            </div>
+          </div>
+
+          <!-- STRIPE PANEL -->
+          <div id="stripe-panel">
+            <div class="form-group">
+              <label class="stripe-field-label">Numéro de carte</label>
+              <div class="stripe-wrap" id="card-number-element"></div>
+            </div>
+            <div class="stripe-row">
+              <div class="form-group">
+                <label class="stripe-field-label">Expiration</label>
+                <div class="stripe-wrap" id="card-expiry-element"></div>
+              </div>
+              <div class="form-group">
+                <label class="stripe-field-label">CVC</label>
+                <div class="stripe-wrap" id="card-cvc-element"></div>
+              </div>
+            </div>
+            <div class="payment-error" id="stripe-error"></div>
+            <button class="btn-next" id="stripe-btn" onclick="payWithStripe()">
+              <span id="stripe-btn-text">Payer maintenant</span>
+              <div class="spinner" id="stripe-spinner" style="display:none"></div>
+            </button>
+          </div>
+
+          <!-- PAYPAL PANEL -->
+          <div id="paypal-panel" style="display:none">
+            <div id="paypal-button-container"></div>
+            <div class="payment-error" id="paypal-error"></div>
+          </div>
+
+          <div class="security-row">
+            <span class="sec-badge">🔒 SSL 256 bits</span>
+            <span class="sec-badge">🛡️ 3D Secure</span>
+            <span class="sec-badge">✅ Données chiffrées</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUCCESS -->
+    <div class="success-screen" id="successScreen">
+      <div class="success-icon">✅</div>
+      <h3>Paiement confirmé !</h3>
+      <p style="margin-bottom:1rem">Merci pour votre commande. Un email de confirmation vous a été envoyé.</p>
+      <div class="success-detail" id="successDetail"></div>
+      <button class="btn-next" style="margin-top:1.5rem;width:auto;padding:0.7rem 2rem" onclick="closeCheckout()">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  ⚙️  CONFIGURATION — REMPLACER CES 3 VALEURS
+// ═══════════════════════════════════════════════════════
+const STRIPE_KEY   = 'pk_live_VOTRE_CLE_PUBLIQUE_STRIPE';
+//  → Tableau de bord Stripe > Développeurs > Clés API
+//    https://dashboard.stripe.com/apikeys
+
+const BACKEND_URL  = 'https://votre-backend.com/create-payment-intent';
+//  → Endpoint de VOTRE serveur qui crée le PaymentIntent
+//    (Netlify function, Vercel serverless, etc.)
+//    Il doit recevoir { amount, currency, email } et renvoyer { clientSecret }
+
+const PAYPAL_ID    = 'YOUR_PAYPAL_CLIENT_ID';
+//  → Dashboard PayPal Developer > My Apps > Client ID
+//    https://developer.paypal.com/dashboard/
+//    (à remplacer aussi dans le script src PayPal en haut de page)
+// ═══════════════════════════════════════════════════════
+
+// ─── CART ───
+let cart = [];
+
+function addToCart(id, name, price, icon, event) {
+  const ex = cart.find(i => i.id === id);
+  if (ex) ex.qty++; else cart.push({ id, name, price, icon, qty: 1 });
+  updateCartUI();
+  const btn = event.target;
+  btn.textContent = '✓ Ajouté'; btn.classList.add('added');
+  setTimeout(() => { btn.textContent = 'Ajouter'; btn.classList.remove('added'); }, 1500);
+  setTimeout(() => toggleCart(true), 300);
+}
+
+function updateCartUI() {
+  const count = cart.reduce((a,b) => a+b.qty, 0);
+  document.getElementById('cartCount').textContent = count;
+  const container = document.getElementById('cartItems');
+  const empty = document.getElementById('cartEmpty');
+  container.querySelectorAll('.cart-item').forEach(e => e.remove());
+  if (!cart.length) { empty.style.display = 'block'; }
+  else {
+    empty.style.display = 'none';
+    cart.forEach(item => {
+      const el = document.createElement('div'); el.className = 'cart-item';
+      el.innerHTML = `<div class="cart-item-icon">${item.icon}</div><div class="cart-item-details"><div class="cart-item-name">ZÉNITH ${item.name}</div><div class="cart-item-price">${(item.price*item.qty).toFixed(2).replace('.',',')} €</div><div class="cart-item-qty"><button class="qty-btn" onclick="changeQty(${item.id},-1)">−</button><span class="qty-num">${item.qty}</span><button class="qty-btn" onclick="changeQty(${item.id},1)">+</button></div></div><button class="cart-item-remove" onclick="removeItem(${item.id})">✕</button>`;
+      container.insertBefore(el, empty);
+    });
+  }
+  const t = cart.reduce((a,b) => a+b.price*b.qty, 0);
+  document.getElementById('cartTotal').textContent = t.toFixed(2).replace('.',',') + ' €';
+}
+function changeQty(id, d) { const i = cart.find(x=>x.id===id); if(i){i.qty+=d; if(i.qty<=0) cart=cart.filter(x=>x.id!==id); updateCartUI();} }
+function removeItem(id) { cart=cart.filter(x=>x.id!==id); updateCartUI(); }
+
+let cartOpen = false;
+function toggleCart(f) { cartOpen = f!==undefined?f:!cartOpen; document.getElementById('cartOverlay').classList.toggle('open',cartOpen); document.getElementById('cartDrawer').classList.toggle('open',cartOpen); }
+
+// ─── CHECKOUT ───
+let currentStep = 1;
+let stripeObj = null, stripeEls = null, cardNumEl = null, paypalDone = false;
+
+function openCheckout() {
+  if (!cart.length) return;
+  toggleCart(false);
+  // reset
+  document.getElementById('checkoutForm').style.display = 'block';
+  document.getElementById('successScreen').classList.remove('show');
+  stripeObj = null; stripeEls = null; cardNumEl = null; paypalDone = false;
+  goStep(1);
+  document.getElementById('checkoutOverlay').classList.add('open');
+}
+function closeCheckout() { document.getElementById('checkoutOverlay').classList.remove('open'); }
+
+function validateStep1() {
+  let ok = true;
+  ['fname','lname','email','address','zip','city'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el.value.trim()) { el.classList.add('error'); ok = false; } else el.classList.remove('error');
+  });
+  return ok;
+}
+
+function goStep(n) {
+  if (n > currentStep && currentStep === 1 && !validateStep1()) return;
+  currentStep = n;
+  document.querySelectorAll('.step-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('step'+n).classList.add('active');
+  [1,2,3].forEach(i => {
+    const el = document.getElementById('si'+i);
+    el.classList.remove('active','done');
+    if (i < n) el.classList.add('done');
+    else if (i === n) el.classList.add('active');
+  });
+  document.getElementById('modalTitle').textContent = ['','Livraison','Récapitulatif','Paiement'][n];
+  if (n===2) buildSummary();
+  if (n===3) initPayment();
+}
+
+function getTotal() {
+  const sub = cart.reduce((a,b)=>a+b.price*b.qty,0);
+  const ship = sub >= 99 ? 0 : 4.9;
+  return { sub, ship, total: sub+ship };
+}
+
+function buildSummary() {
+  const {sub, ship, total} = getTotal();
+  document.getElementById('orderLines').innerHTML =
+    cart.map(i=>`<div class="order-line"><span>ZÉNITH ${i.name} ×${i.qty}</span><span>${(i.price*i.qty).toFixed(2).replace('.',',')} €</span></div>`).join('')+
+    `<div class="order-line subtotal"><span>Sous-total</span><span>${sub.toFixed(2).replace('.',',')} €</span></div>`+
+    `<div class="order-line shipping"><span>Livraison</span><span>${ship===0?'Gratuite 🎉':ship.toFixed(2).replace('.',',')+' €'}</span></div>`+
+    `<div class="order-line total"><span>Total TTC</span><span>${total.toFixed(2).replace('.',',')} €</span></div>`;
+  document.getElementById('deliverySummary').textContent =
+    `${document.getElementById('fname').value} ${document.getElementById('lname').value} — ${document.getElementById('address').value}, ${document.getElementById('zip').value} ${document.getElementById('city').value}`;
+}
+
+function initPayment() {
+  const {total} = getTotal();
+  document.getElementById('payTotal').textContent = total.toFixed(2).replace('.',',') + ' €';
+  // reset panels
+  document.getElementById('stripe-panel').style.display='block';
+  document.getElementById('paypal-panel').style.display='none';
+  document.getElementById('pm-card').classList.add('selected');
+  document.getElementById('pm-paypal').classList.remove('selected');
+  document.getElementById('stripe-error').classList.remove('show');
+  initStripe();
+}
+
+// ─── STRIPE ───
+function initStripe() {
+  if (stripeObj) return;
+  try {
+    stripeObj = Stripe(STRIPE_KEY);
+    stripeEls = stripeObj.elements({
+      appearance: {
+        theme: 'night',
+        variables: { colorPrimary:'#63b3ed', colorBackground:'#121826', colorText:'#e8edf5', colorDanger:'#fc8181', fontFamily:'DM Sans, sans-serif', borderRadius:'8px' }
+      }
+    });
+    const style = { base:{ color:'#e8edf5', fontFamily:'DM Sans,sans-serif', fontSize:'14px', '::placeholder':{color:'#7a8699'} }, invalid:{color:'#fc8181'} };
+    cardNumEl = stripeEls.create('cardNumber', {style});
+    const expEl = stripeEls.create('cardExpiry', {style});
+    const cvcEl = stripeEls.create('cardCvc', {style});
+    cardNumEl.mount('#card-number-element');
+    expEl.mount('#card-expiry-element');
+    cvcEl.mount('#card-cvc-element');
+    cardNumEl.on('change', e => {
+      const err = document.getElementById('stripe-error');
+      if (e.error) { err.textContent=e.error.message; err.classList.add('show'); } else err.classList.remove('show');
+    });
+  } catch(e) { console.warn('Stripe:', e.message); }
+}
+
+async function payWithStripe() {
+  if (!stripeObj) { showErr('stripe-error','⚙️ Configurez STRIPE_KEY dans le code source.'); return; }
+  const btn=document.getElementById('stripe-btn');
+  document.getElementById('stripe-btn-text').textContent='Traitement…';
+  document.getElementById('stripe-spinner').style.display='block';
+  btn.disabled=true;
+  try {
+    const {total} = getTotal();
+    let clientSecret;
+    const res = await fetch(BACKEND_URL, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ amount:Math.round(total*100), currency:'eur', email:document.getElementById('email').value })
+    });
+    const data = await res.json();
+    clientSecret = data.clientSecret;
+    const {error, paymentIntent} = await stripeObj.confirmCardPayment(clientSecret, {
+      payment_method: {
+        card: cardNumEl,
+        billing_details: { name: document.getElementById('fname').value+' '+document.getElementById('lname').value, email: document.getElementById('email').value }
+      }
+    });
+    if (error) { showErr('stripe-error', error.message); resetStripeBtn(); }
+    else if (paymentIntent.status==='succeeded') showSuccess('Stripe · '+paymentIntent.id.slice(0,20)+'…');
+  } catch(err) {
+    showErr('stripe-error','⚙️ Backend non configuré ('+BACKEND_URL+'). Remplacez BACKEND_URL par votre endpoint.');
+    resetStripeBtn();
+  }
+}
+function resetStripeBtn() { document.getElementById('stripe-btn-text').textContent='Payer maintenant'; document.getElementById('stripe-spinner').style.display='none'; document.getElementById('stripe-btn').disabled=false; }
+
+// ─── PAYPAL ───
+function selectPM(m) {
+  document.getElementById('pm-card').classList.toggle('selected', m==='card');
+  document.getElementById('pm-paypal').classList.toggle('selected', m==='paypal');
+  document.getElementById('stripe-panel').style.display = m==='card'?'block':'none';
+  document.getElementById('paypal-panel').style.display = m==='paypal'?'block':'none';
+  if (m==='paypal' && !paypalDone) initPayPal();
+}
+
+function initPayPal() {
+  paypalDone = true;
+  const container = document.getElementById('paypal-button-container');
+  container.innerHTML = '';
+  if (typeof paypal === 'undefined') {
+    // Load PayPal SDK dynamically with the configured client ID
+    if (PAYPAL_ID === 'YOUR_PAYPAL_CLIENT_ID') {
+      container.innerHTML = '<div class="payment-error show">⚙️ Remplacez YOUR_PAYPAL_CLIENT_ID par votre Client ID PayPal dans le code source.</div>';
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = `https://www.paypal.com/sdk/js?client-id=${PAYPAL_ID}&currency=EUR&intent=capture`;
+    s.onload = renderPayPalButtons;
+    document.head.appendChild(s);
+    return;
+  }
+  renderPayPalButtons();
+}
+
+function renderPayPalButtons() {
+  if (typeof paypal === 'undefined') return;
+  const {total, sub, ship} = getTotal();
+  paypal.Buttons({
+    style: { layout:'vertical', color:'blue', shape:'pill', label:'paypal' },
+    createOrder: (data, actions) => actions.order.create({
+      purchase_units: [{
+        amount: {
+          currency_code:'EUR', value:total.toFixed(2),
+          breakdown: { item_total:{currency_code:'EUR',value:sub.toFixed(2)}, shipping:{currency_code:'EUR',value:ship.toFixed(2)} }
+        },
+        items: cart.map(i=>({ name:'ZÉNITH '+i.name, unit_amount:{currency_code:'EUR',value:i.price.toFixed(2)}, quantity:i.qty.toString() })),
+        shipping: {
+          name:{full_name:document.getElementById('fname').value+' '+document.getElementById('lname').value},
+          address:{ address_line_1:document.getElementById('address').value, postal_code:document.getElementById('zip').value, admin_area_2:document.getElementById('city').value, country_code:'FR' }
+        }
+      }]
+    }),
+    onApprove: (data, actions) => actions.order.capture().then(d => showSuccess('PayPal · '+d.id.slice(0,20)+'…')),
+    onError: err => { showErr('paypal-error','Erreur PayPal. Veuillez réessayer.'); console.error(err); }
+  }).render('#paypal-button-container');
+}
+
+// ─── HELPERS ───
+function showErr(id, msg) { const el=document.getElementById(id); el.textContent=msg; el.classList.add('show'); }
+
+function showSuccess(txInfo) {
+  const {total, ship} = getTotal();
+  const ref = 'ZN-'+Date.now().toString().slice(-6);
+  document.getElementById('successDetail').innerHTML =
+    `<div><span>Référence</span><span>${ref}</span></div><div><span>Transaction</span><span style="font-size:0.75rem">${txInfo}</span></div><div><span>Montant débité</span><span>${total.toFixed(2).replace('.',',')} €</span></div><div><span>Email</span><span>${document.getElementById('email').value}</span></div><div><span>Livraison</span><span>2–4 jours ouvrés</span></div>`;
+  document.getElementById('checkoutForm').style.display = 'none';
+  document.getElementById('successScreen').classList.add('show');
+  cart = []; updateCartUI();
+}
+
+function toggleFaq(btn) {
+  const item = btn.parentElement, isOpen = item.classList.contains('open');
+  document.querySelectorAll('.faq-item').forEach(e=>e.classList.remove('open'));
+  if (!isOpen) item.classList.add('open');
+}
+
+// Scroll reveal
+const obs = new IntersectionObserver(entries=>entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('visible'); }), {threshold:0.1,rootMargin:'0px 0px -40px 0px'});
+document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+document.getElementById('checkoutOverlay').addEventListener('click', e=>{ if(e.target===document.getElementById('checkoutOverlay')) closeCheckout(); });
+</script>
+</body>
+</html>
